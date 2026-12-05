@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "launchId": "782ebb25-7143-42f8-b410-7ea7f27d7608",
+  "chainId": 1,
+  "sourceCommit": "4252862a5f47bff2c19ca22c439c4581a4bf132e",
+  "attestationHash": "ee55979f163d6a73a2c73c1b7adeea70144fa174206f2f8a005dd705bf25552f",
+  "contracts": [
+    {
+      "name": "FlashLoanArbitrage",
+      "address": "0x512c9c2f5705fa0f049df5f47192f38edc1afa54",
+      "abiHash": "428bb0d9846ee6f38a8030fd9f6004de5fcbbb1a35e5d8c1edde9b913a4ddcc4",
+      "abiPath": "abi/FlashLoanArbitrage.json"
+    }
+  ],
+  "assets": [
+    {
+      "path": "abi/FlashLoanArbitrage.json",
+      "sha256": "89fb7ee9788788347c849450053efd012810128ac399adbe7801ec7b9d31e15d"
+    },
+    {
+      "path": "assets/ccip-D5-hSCag.js",
+      "sha256": "a4aab64d268a12064d2e89240ccb7895f1be8ed4aa3fa68531e6fcead8e8c296"
+    },
+    {
+      "path": "assets/dist-DDRfVVNW.js",
+      "sha256": "0201c87e3b301fce7956c23ae3b60e807c4cf5faa75f58b885a19fce6193b735"
+    },
+    {
+      "path": "assets/index-BEq6VExH.js",
+      "sha256": "40112e047c5eaf0942949ab8dd3cc5e4522cb8c304d138789dfb9c2d43c97946"
+    },
+    {
+      "path": "assets/index-ChA98Vyb.css",
+      "sha256": "b9f02331d39f5bd98b598aefb1149f01ea973bb1e84461fda375a61f229154ab"
+    },
+    {
+      "path": "favicon.svg",
+      "sha256": "a1719409dacaaca299503de93bbd337ade2a2eb2bed3f5cfeae44f44e3a75463"
+    },
+    {
+      "path": "index.html",
+      "sha256": "e80ed4ad72583ef6aa83a05dd49c31505ba17ea3de8777ec5ac517f4941903ac"
+    },
+    {
+      "path": "og.png",
+      "sha256": "53702715c4f062c248f4603459d52bccf2f013df3a4171d67655212218c61f1a"
+    }
+  ],
+  "network": {
+    "chainId": 1,
+    "name": "Ethereum",
+    "testnet": false,
+    "rpcUrls": [
+      "https://ethereum-rpc.publicnode.com",
+      "https://eth.drpc.org"
+    ],
+    "explorer": "https://etherscan.io",
+    "nativeCurrency": {
+      "name": "Ether",
+      "symbol": "ETH",
+      "decimals": 18
+    },
+    "faucets": [],
+    "uniswapV4": {
+      "poolManager": "0x000000000004444c5dc75cb358380d2e3de08a90",
+      "universalRouter": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+      "quoter": "0x52f0e24d1c21c8a0cb1e5a5dd6198556bd9e1203",
+      "stateView": "0x7ffe42c4a5deea5b0fec41c94c136cf115597227",
+      "positionManager": "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e",
+      "permit2": "0x000000000022d473030f116ddee9f6b43ac78ba3"
+    },
+    "pairToken": {
+      "address": "0xd34a99bc0f67ae1bbd63c660e6d0b0dd03e263b7",
+      "symbol": "IMD",
+      "name": "Identity.md",
+      "decimals": 18
+    },
+    "otherPairTokens": [
+      {
+        "id": "fwa",
+        "address": "0xa0df17b5ac76ababa36e1450e2cbcd18a620c845",
+        "symbol": "FWA",
+        "name": "Fake World Assets",
+        "decimals": 18
+      },
+      {
+        "id": "imdusd",
+        "address": "0x61aaf8a992a3143e2b0c9cb0030b9fe702854a25",
+        "symbol": "imdUSD",
+        "name": "imdUSD",
+        "decimals": 18
+      }
+    ]
+  },
+  "walletAddChain": {
+    "chainId": "0x1",
+    "chainName": "Ethereum",
+    "rpcUrls": [
+      "https://ethereum-rpc.publicnode.com",
+      "https://eth.drpc.org"
+    ],
+    "nativeCurrency": {
+      "name": "Ether",
+      "symbol": "ETH",
+      "decimals": 18
+    },
+    "blockExplorerUrls": [
+      "https://etherscan.io"
+    ]
+  }
+}

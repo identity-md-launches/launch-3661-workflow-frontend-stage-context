@@ -1,0 +1,31 @@
+{
+  "chainId": 1,
+  "repoUrl": "https://github.com/identity-md-launches/launch-3652-flashloanarbitrage",
+  "version": 1,
+  "launchId": "782ebb25-7143-42f8-b410-7ea7f27d7608",
+  "manifest": {
+    "kind": "evm_contracts",
+    "notes": "FlashLoanArbitrage takes one nonpayable constructor argument, initialOwner; $owner becomes both owner and initial operator. Deployment makes no external calls and starts paused with lenders, venues and hooks unset. After deployment, the owner must configure the intended lenders, approve reviewed venues and any nonzero hooks, read the lender slots back, then unpause; a lender slot can be replaced or cleared only until the first unpause, which sets lendersLocked, and is write-once afterwards. Users authorize their executors, trading rules and route tokens. The approved workflow's Morpho address is malformed; confirmation of the intended address remains a review finding before owner configuration, and no lender address is bound by the constructor or this manifest. Trades execute 2-4 swap legs atomically and repay the loan before payouts. The operator receives floor(gross profit / 10), where gross profit is measured after the lender fee, and the user's share is the remainder. The user-authorized cost reimbursement is paid to the caller from the user's share only and cannot reduce the operator's 10%; the user's profit after it must meet the user's minimum. Cost reimbursement is caller-supplied within user limits; gas-cost estimation and private submission are handled by the owner-run engine. Independent review and service publication, attestation, admission and deployment remain separate stages.",
+    "contracts": [
+      {
+        "contract": "FlashLoanArbitrage",
+        "constructorArgs": [
+          "$owner"
+        ]
+      }
+    ]
+  },
+  "contracts": [
+    {
+      "name": "FlashLoanArbitrage",
+      "txHash": "0x03a808f39beab537e7661dc96a714161e11ed94282c9e6aa259fafe285c34523",
+      "abiHash": "428bb0d9846ee6f38a8030fd9f6004de5fcbbb1a35e5d8c1edde9b913a4ddcc4",
+      "address": "0x512c9c2f5705fa0f049df5f47192f38edc1afa54",
+      "blockNumber": 26566330,
+      "creationCodeHash": "1b6a6cecd295f1c4035095890ef859d394d73369b5cad73ab58dd4a967aec75c"
+    }
+  ],
+  "sourceCommit": "4252862a5f47bff2c19ca22c439c4581a4bf132e",
+  "abiInstructions": "Build ABIs from this exact source commit; compare canonicalKeccak(abi) with abiHash. Verify deployed code on the stated chain before enabling transactions.",
+  "attestationHash": "ee55979f163d6a73a2c73c1b7adeea70144fa174206f2f8a005dd705bf25552f"
+}
