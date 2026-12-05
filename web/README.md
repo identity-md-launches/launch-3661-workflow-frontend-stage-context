@@ -2,8 +2,11 @@
 
 Static dapp for the deployed `FlashLoanArbitrage` executor on Ethereum (chain 1,
 `0x512c9c2f5705fa0f049df5f47192f38edc1afa54`). A visitor connects a wallet, picks the chain, sets
-engine rules (`setRules` / `revokeRules` / `setRouteToken`), and watches a per-block opportunity
-board, the executor's status, the `ArbitrageExecuted` trade log and the 90/10 profit split.
+engine rules (`setRules` / `revokeRules` / `setRouteToken`), and watches a per-block board of live
+pool spreads, the executor's status, the `ArbitrageExecuted` trade log and the 90/10 profit split.
+"Authorize engine" grants the visitor's engine sender permission on chain; it does not start a
+process, and the page says so ("Engine status unavailable") because the owner's engine feed is not
+reachable from a public page.
 
 Vite 8, React 19, TypeScript, wagmi 3 and viem 2. Source lives in `web/`; the committed static export
 lives in the repository-root `dist/`. Design notes: [DESIGN.md](DESIGN.md). Validation record:
@@ -42,20 +45,22 @@ Uniswap V2, SushiSwap V2 and Uniswap V3 factories the board reads, the chains pl
 
 | Part | Source |
 |---|---|
-| Engine rules | `rules(user, token)`, `routeTokens`; sends `setRules`, `revokeRules`, `setRouteToken`. Disabled until a wallet is connected on chain 1 and code exists at the executor address. |
-| Engine status | `paused`, `lendersLocked`, `owner`, `operator`, `lenders(0..2)`, `nonces(user)`, `eth_getCode`, refreshed every block. |
-| Live opportunities | One Multicall3 call per block: V2 `getReserves`, V3 `slot0`, both token balances of every pool. Mid-price gap minus both pool fees; only pairs with a positive edge are listed, so a closed gap disappears on the next block. |
-| Trade log | `eth_getLogs` for `ArbitrageExecuted` from the deployment block, in ranges that shrink when an RPC refuses a wide range. |
-| Profit split | `OPERATOR_FEE_BPS` and `BPS` from the contract; calculator mirrors `operator = gross/10`, `user = gross - operator - cost`. |
+| Engine rules | `rules(user, token)`, `routeTokens` for the presets and any added "Other route token address"; sends `setRules` (Authorize engine / Update rules), `revokeRules` (Revoke authorization), `setRouteToken`. Amounts with more decimals than the token are refused before signing. A route chip toggles only after its permission read succeeds. Disabled until a wallet is connected on chain 1 and code exists at the executor address. |
+| Executor status | `paused` (Unpaused / Paused by owner), `lendersLocked`, `owner`, `operator`, `lenders(0..2)`, `nonces(user)`, `eth_getCode`, refreshed every block. |
+| Live pool spreads | One Multicall3 call per block: V2 `getReserves`, V3 `slot0`, both token balances of every pool. For every buy/sell pool combination, edge = price ratio × (1 − buy fee) × (1 − sell fee) − 1; the best is kept. Only pairs with a positive estimated edge (before price impact and gas) are listed. A new head clears the previous block's numbers until its reads succeed; a pair with a failed read shows "Pool data unavailable". |
+| Trade log | `eth_getLogs` for `ArbitrageExecuted` from the deployment block, in ranges that shrink when an RPC refuses a wide range. "No trades yet" appears only after the scan reaches the head. |
+| Profit split | `OPERATOR_FEE_BPS` and `BPS` from the contract; calculator mirrors `operator = gross/10`, `user = gross - operator - cost`, and shows "Trade would revert" when `user <= 0`, as the contract reverts. |
 
 The owner-run engine's status server binds to 127.0.0.1 and rejects cross-origin requests by
 design, so the page shows on-chain state, not the engine's private feed.
 
-## Checks run (2026-12-05)
+## Checks run (2026-12-05, revision)
 
-- `npm run typecheck`: exit 0. `npm run build`: success; 8 exported assets, about 770 KiB.
-- Interaction test (Playwright Chromium on the built export, mock EIP-6963 wallet, RPC answered from
-  mainnet): 25/25 passed. WebKit could not launch on this machine (missing GTK4/GStreamer libraries).
+- `npm run typecheck`: exit 0. `npm run build`: success; 8 exported assets, about 779 KiB.
+- Interaction test (Playwright Chromium 159 on the built export, mocked Ethereum RPC that decodes
+  Multicall3, mock EIP-6963 wallet): 44/44 passed. WebKit was not run on this machine.
+- `rankPairs` unit check (Node, type stripping): the reviewer's fixtures give −0.1700591 bps and
+  +27.8201 bps (pools A→B).
 - taste@1 probe: 16/16 passed.
 
 Details, limitations and the design review are in `docs/frontend-validation.md`.

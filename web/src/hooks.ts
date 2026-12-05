@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { getAbiItem, type AbiEvent, type Address, type Log } from "viem";
 import { useBlockNumber, usePublicClient } from "wagmi";
 import { useDeployment } from "./context";
@@ -49,7 +49,11 @@ function usePools(tokens: Token[]) {
   });
 }
 
-/** Every pool's price and depth at the latest block, in one Multicall3 call per block. */
+/**
+ * Every pool's price and depth at the latest block, in one Multicall3 call per block. Results are
+ * keyed by block and never carried into the next one: when a new head is observed the previous
+ * block's rows are dropped until that block's reads succeed.
+ */
 export function useBoard(tokens: Token[]) {
   const client = usePublicClient();
   const block = useBlock();
@@ -58,7 +62,6 @@ export function useBoard(tokens: Token[]) {
   const states = useQuery({
     queryKey: ["board", block?.toString(), pools.data?.map((p) => p.address).join(",") ?? "", pairs.map(([a, b]) => a.symbol + b.symbol).join(",")],
     enabled: !!client && !!block && !!pools.data,
-    placeholderData: keepPreviousData,
     queryFn: async () => {
       const list = pools.data!;
       const calls = list.flatMap((p) => [
@@ -70,16 +73,17 @@ export function useBoard(tokens: Token[]) {
       ]);
       const res = await client!.multicall({ allowFailure: true, contracts: calls, blockNumber: block });
       const out: PoolState[] = [];
+      const failed: Pool[] = [];
       list.forEach((pool, i) => {
         const [px, b0, b1] = res.slice(i * 3, i * 3 + 3);
-        if (px.status !== "success" || b0.status !== "success" || b1.status !== "success") return;
+        if (px.status !== "success" || b0.status !== "success" || b1.status !== "success") { failed.push(pool); return; }
         const raw = px.result as readonly bigint[];
         const price = pool.venue.kind === "v2"
           ? v2Price(raw[0], raw[1], pool.token0.decimals, pool.token1.decimals)
           : v3Price(raw[0], pool.token0.decimals, pool.token1.decimals);
         out.push({ pool, price, depth0: units(b0.result as bigint, pool.token0.decimals), depth1: units(b1.result as bigint, pool.token1.decimals) });
       });
-      return { block: block!, rows: rankPairs(out, pairs), poolCount: list.length, at: Date.now() };
+      return { block: block!, rows: rankPairs(out, pairs, failed), poolCount: list.length, failed: failed.length, at: Date.now() };
     },
   });
   return { block, pools, board: states };
@@ -103,6 +107,8 @@ export function useTradeLog() {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [scanned, setScanned] = useState<bigint>(LOG_START_BLOCK - 1n);
   const [error, setError] = useState<string | null>(null);
+  /** True once a scan has reached a head; before that an empty list proves nothing. */
+  const [covered, setCovered] = useState(false);
   const busy = useRef(false);
   const chunk = useRef(FIRST_CHUNK);
   const [retry, setRetry] = useState(0);
@@ -128,6 +134,7 @@ export function useTradeLog() {
           setScanned(to);
           from = to + 1n;
         }
+        setCovered(true);
       } catch (e) {
         setError((e as { shortMessage?: string }).shortMessage ?? (e as Error).message.split("\n")[0]);
       } finally {
@@ -136,7 +143,7 @@ export function useTradeLog() {
     })();
   }, [client, block, scanned, executor.address, event, error, retry]);
 
-  return { trades, scanned, block, error, retry: () => { setError(null); setRetry((n) => n + 1); } };
+  return { trades, scanned, block, covered, error, retry: () => { setError(null); setRetry((n) => n + 1); } };
 }
 
 function toTrade(log: Log): Trade {

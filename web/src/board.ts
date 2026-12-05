@@ -8,10 +8,13 @@ export type PairRow = {
   base: Token;
   quote: Token;
   pools: number;
+  /** Pools of this pair whose price or balance read failed at this block. */
+  unavailable: number;
   buy?: PoolState;
   sell?: PoolState;
   grossBps: number;
   feeBps: number;
+  /** Compounded: (sell / buy) x (1 - buy fee) x (1 - sell fee) - 1, in bps. */
   netBps: number;
 };
 
@@ -39,26 +42,35 @@ export const v3Price = (sqrtPriceX96: bigint, d0: number, d1: number) => {
 
 export const units = (raw: bigint, decimals: number) => Number(raw) / 10 ** decimals;
 
+/** Edge in bps of buying token0 in `buy` and selling it in `sell`, both pool fees compounded. */
+export const edgeBps = (buyPrice: number, sellPrice: number, buyFeeBps: number, sellFeeBps: number) =>
+  ((sellPrice / buyPrice) * (1 - buyFeeBps / 10_000) * (1 - sellFeeBps / 10_000) - 1) * 10_000;
+
 /**
- * One row per watched pair: buy token0 where it is cheapest, sell where it is dearest. The edge is
- * the mid-price gap minus both pools' swap fees, before price impact, gas and builder tip; Morpho
- * and Balancer lend at 0%, so no flash fee is subtracted.
+ * One row per watched pair. Every ordered buy/sell combination of the pair's deep pools is scored
+ * by the price ratio times both after-fee factors, and the best one is kept. This is an estimate
+ * before price impact, gas and builder tip; Morpho and Balancer lend at 0%, so no flash fee is
+ * subtracted. A pair with any failed read is marked unavailable and scores nothing: a failed read
+ * is not evidence that a gap closed or liquidity left.
  */
-export function rankPairs(states: PoolState[], pairs: [Token, Token][]): PairRow[] {
+export function rankPairs(states: PoolState[], pairs: [Token, Token][], failed: Pool[] = []): PairRow[] {
+  const same = (p: Pool, t0: Token, t1: Token) => p.token0.address === t0.address && p.token1.address === t1.address;
   return pairs.map(([t0, t1]) => {
     const live = states.filter(
-      (s) => s.pool.token0.address === t0.address && s.pool.token1.address === t1.address && s.price > 0
-        && s.depth0 >= t0.minDepth && s.depth1 >= t1.minDepth,
+      (s) => same(s.pool, t0, t1) && s.price > 0 && s.depth0 >= t0.minDepth && s.depth1 >= t1.minDepth,
     );
-    const row: PairRow = { key: `${t0.symbol}/${t1.symbol}`, base: t0, quote: t1, pools: live.length, grossBps: 0, feeBps: 0, netBps: 0 };
-    if (live.length < 2) return row;
-    let buy = live[0], sell = live[0];
-    for (const s of live) { if (s.price < buy.price) buy = s; if (s.price > sell.price) sell = s; }
-    if (buy === sell) return row;
-    row.buy = buy; row.sell = sell;
-    row.grossBps = (sell.price / buy.price - 1) * 10_000;
-    row.feeBps = buy.pool.venue.feeBps + sell.pool.venue.feeBps;
-    row.netBps = row.grossBps - row.feeBps;
+    const unavailable = failed.filter((p) => same(p, t0, t1)).length;
+    const row: PairRow = { key: `${t0.symbol}/${t1.symbol}`, base: t0, quote: t1, pools: live.length, unavailable, grossBps: 0, feeBps: 0, netBps: -Infinity };
+    if (unavailable > 0 || live.length < 2) return row;
+    for (const buy of live) for (const sell of live) {
+      if (buy === sell) continue;
+      const net = edgeBps(buy.price, sell.price, buy.pool.venue.feeBps, sell.pool.venue.feeBps);
+      if (net > row.netBps) {
+        row.buy = buy; row.sell = sell; row.netBps = net;
+        row.grossBps = (sell.price / buy.price - 1) * 10_000;
+        row.feeBps = buy.pool.venue.feeBps + sell.pool.venue.feeBps;
+      }
+    }
     return row;
   }).sort((a, b) => b.netBps - a.netBps || b.pools - a.pools);
 }
@@ -67,5 +79,7 @@ export function rankPairs(states: PoolState[], pairs: [Token, Token][]): PairRow
 export function split(gross: bigint, cost: bigint, feeBps = 1000n, bps = 10_000n) {
   const operator = (gross * feeBps) / bps;
   const user = gross - operator - cost;
-  return { operator, user };
+  /** The contract reverts unless gross > 0 and the user's share strictly exceeds the cost. */
+  const settles = gross > 0n && cost >= 0n && user > 0n;
+  return { operator, user, settles };
 }
